@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "PixelBlue"
+rootProject.name = "DpfMonitor"
 include(":app")
