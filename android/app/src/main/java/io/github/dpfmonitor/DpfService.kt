@@ -43,6 +43,8 @@ class DpfService : Service() {
         const val ACTION_STOP = "stop"
         const val ACTION_PROBE = "probe"
         const val EXTRA_CMD = "cmd"
+        const val CMD_READ_DTC = "#DTC"
+        const val CMD_CLEAR_DTC = "#CLEAR"
 
         private const val CH_STATUS = "status"
         private const val CH_ALERT = "alert"
@@ -66,6 +68,9 @@ class DpfService : Service() {
             if (cmd != null) i.putExtra(EXTRA_CMD, cmd)
             ContextCompat.startForegroundService(ctx, i)
         }
+
+        fun readDtcs(ctx: Context) { DpfRepo.dtcBusy.value = true; probe(ctx, CMD_READ_DTC) }
+        fun clearDtcs(ctx: Context) { DpfRepo.dtcBusy.value = true; probe(ctx, CMD_CLEAR_DTC) }
 
         fun pendingStart(ctx: Context): PendingIntent {
             val i = Intent(ctx, DpfService::class.java)
@@ -120,6 +125,7 @@ class DpfService : Service() {
     override fun onDestroy() {
         scope.cancel()
         DpfRepo.update { it.copy(conn = Conn.STOPPED, regen = false) }
+        DpfRepo.dtcBusy.value = false
         DpfRepo.log("Monitorizare oprită")
         super.onDestroy()
     }
@@ -276,7 +282,32 @@ class DpfService : Service() {
         }
     }
 
+    private fun readDtcsInto(elm: Elm327) {
+        val stored = elm.readDtcs(false)
+        val pending = elm.readDtcs(true)
+        if (stored == null && pending == null) {
+            DpfRepo.log("Erori: motorul nu a răspuns")
+            return
+        }
+        val all = (stored.orEmpty() + pending.orEmpty().filter { p -> stored.orEmpty().none { it.code == p.code } })
+        DpfRepo.dtcs.value = all
+        DpfRepo.log(if (all.isEmpty()) "Erori motor: niciuna" else "Erori motor: " + all.joinToString { it.code + if (it.pending) " (în așteptare)" else "" })
+    }
+
     private fun runProbe(elm: Elm327, cmd: String) {
+        if (cmd == CMD_READ_DTC || cmd == CMD_CLEAR_DTC) {
+            try {
+                if (cmd == CMD_CLEAR_DTC) {
+                    val ok = elm.clearDtcs()
+                    DpfRepo.log(if (ok) "Erori motor șterse" else "Ștergerea a fost refuzată (răspuns: ${elm.lastRaw})")
+                    Thread.sleep(1500)
+                }
+                readDtcsInto(elm)
+            } finally {
+                DpfRepo.dtcBusy.value = false
+            }
+            return
+        }
         if (cmd.isNotEmpty()) {
             val c = cmd.uppercase().replace(" ", "")
             DpfRepo.log("> $c")

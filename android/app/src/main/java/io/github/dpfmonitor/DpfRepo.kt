@@ -1,5 +1,6 @@
 package io.github.dpfmonitor
 
+import io.github.dpfmonitor.obd.Dtc
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -48,6 +49,10 @@ object DpfRepo {
 
     private val _log = MutableStateFlow<List<String>>(emptyList())
     val log: StateFlow<List<String>> = _log
+
+    /** Engine fault codes from the last read; null = not read yet. */
+    val dtcs = MutableStateFlow<List<Dtc>?>(null)
+    val dtcBusy = MutableStateFlow(false)
 
     private val fmt = SimpleDateFormat("HH:mm:ss", Locale.ROOT)
 

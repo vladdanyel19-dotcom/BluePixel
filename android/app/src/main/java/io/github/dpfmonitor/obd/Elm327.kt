@@ -102,6 +102,29 @@ class Elm327 private constructor(private val socket: BluetoothSocket) {
     @Throws(IOException::class)
     fun raw(cmd: String): String = command(cmd)
 
+    /** Mode 03 = stored, 07 = pending. Returns null if the ECU did not answer. */
+    @Throws(IOException::class)
+    fun readDtcs(pending: Boolean): List<Dtc>? {
+        val mode = if (pending) "07" else "03"
+        val positive = if (pending) "47" else "43"
+        return when (val r = request(mode, positive, mode)) {
+            is ObdResult.Data -> {
+                // CAN: first byte = number of codes, then two bytes per code.
+                val b = r.bytes
+                val n = if (b.isNotEmpty()) b.u8(0) else 0
+                (0 until n).mapNotNull { i ->
+                    val o = 1 + i * 2
+                    if (o + 1 < b.size) Dtc(DtcText.decode(b.u8(o), b.u8(o + 1)), pending) else null
+                }.filter { it.code != "P0000" }
+            }
+            else -> null
+        }
+    }
+
+    /** Mode 04: clear diagnostic information. True if the ECU confirmed. */
+    @Throws(IOException::class)
+    fun clearDtcs(): Boolean = command("04", 5000).uppercase().replace(" ", "").contains("44")
+
     @Throws(IOException::class)
     private fun request(cmd: String, positive: String, service: String): ObdResult {
         val raw = command(cmd)

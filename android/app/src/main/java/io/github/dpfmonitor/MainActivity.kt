@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -157,6 +158,9 @@ private fun MainScreen() {
                 if ((s.dpfInC ?: 0.0) >= DpfState.REGEN_TEMP_C) Red else Orange)
         }
 
+        // Engine fault codes
+        DtcSection()
+
         // Settings
         Section("Setări") {
             DevicePicker("Adaptor OBD (Carista)", paired, adapter) {
@@ -212,6 +216,45 @@ private fun MainScreen() {
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun DtcSection() {
+    val ctx = LocalContext.current
+    val dtcs by DpfRepo.dtcs.collectAsStateWithLifecycle()
+    val busy by DpfRepo.dtcBusy.collectAsStateWithLifecycle()
+    val conn by DpfRepo.state.collectAsStateWithLifecycle()
+    var confirm by remember { mutableStateOf(false) }
+    Section("Erori motor") {
+        when {
+            busy -> Text("Se citește…", color = Grey)
+            dtcs == null -> Text("Apasă „Citește” cu contactul pus.", color = Grey, fontSize = 13.sp)
+            dtcs!!.isEmpty() -> Text("Nicio eroare în motor ✓", color = Green)
+            else -> dtcs!!.forEach { d ->
+                Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(d.code, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                        color = if (d.pending) Color(0xFFFFC93D) else Red, modifier = Modifier.width(72.dp))
+                    Column {
+                        Text(d.description, fontSize = 14.sp)
+                        if (d.pending) Text("în așteptare", fontSize = 12.sp, color = Grey)
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            Button(onClick = { DpfService.readDtcs(ctx) }, enabled = !busy) { Text("Citește") }
+            OutlinedButton(onClick = { confirm = true }, enabled = !busy && conn.conn != Conn.STOPPED) { Text("Șterge erorile") }
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Ștergi erorile din motor?") },
+            text = { Text("Cel mai sigur: contactul pus, motorul oprit. Ștergerea nu repară defectul: dacă eroarea revine, problema e reală. Se resetează și datele de verificare OBD (readiness).") },
+            confirmButton = { TextButton(onClick = { confirm = false; DpfService.clearDtcs(ctx) }) { Text("Șterge") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Anulează") } },
+        )
     }
 }
 
