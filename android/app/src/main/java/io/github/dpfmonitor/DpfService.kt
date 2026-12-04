@@ -78,7 +78,8 @@ class DpfService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var loop: Job? = null
-    private val probes = Channel<String?>(Channel.UNLIMITED)
+    /** "" = full identifier probe, otherwise a raw command. */
+    private val probes = Channel<String>(Channel.UNLIMITED)
 
     private val regen = RegenDetector()
     private val unsupported = mutableMapOf<String, Int>()
@@ -107,7 +108,10 @@ class DpfService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_PROBE) probes.trySend(intent.getStringExtra(EXTRA_CMD))
+        if (intent?.action == ACTION_PROBE) {
+            probes.trySend(intent.getStringExtra(EXTRA_CMD) ?: "")
+            DpfRepo.log("Test cerut, rulează la următoarea citire…")
+        }
         if (loop?.isActive != true) loop = scope.launch { runLoop() }
         return START_NOT_STICKY
     }
@@ -267,8 +271,8 @@ class DpfService : Service() {
         }
     }
 
-    private fun runProbe(elm: Elm327, cmd: String?) {
-        if (cmd != null) {
+    private fun runProbe(elm: Elm327, cmd: String) {
+        if (cmd.isNotEmpty()) {
             val c = cmd.uppercase().replace(" ", "")
             DpfRepo.log("> $c")
             DpfRepo.log("< " + runCatching { elm.raw(c) }.getOrElse { "eroare: ${it.message}" })
