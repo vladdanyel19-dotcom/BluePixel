@@ -121,9 +121,27 @@ class Elm327 private constructor(private val socket: BluetoothSocket) {
         }
     }
 
-    /** Mode 04: clear diagnostic information. True if the ECU confirmed. */
+    /**
+     * Clears the engine fault memory. First the generic OBD way (mode 04); VW ECUs often refuse
+     * that, so then the way VCDS does it: extended session (10 03) + UDS ClearDiagnosticInformation
+     * (14 FF FF FF). Returns a log of what was sent and answered; [lastClearOk] says if it worked.
+     */
+    var lastClearOk = false
+        private set
+
     @Throws(IOException::class)
-    fun clearDtcs(): Boolean = command("04", 5000).uppercase().replace(" ", "").contains("44")
+    fun clearDtcs(): List<String> {
+        val out = mutableListOf<String>()
+        fun clean(r: String) = r.uppercase().replace(" ", "").replace("\r", "|")
+        val r04 = clean(command("04", 5000)); out += "04 -> $r04"
+        if (r04.contains("44") && !r04.contains("7F04")) { lastClearOk = true; return out }
+        val r10 = clean(command("1003")); out += "1003 -> $r10"
+        val r14 = clean(command("14FFFFFF", 8000)); out += "14FFFFFF -> $r14"
+        lastClearOk = r14.contains("54") && !r14.substringAfterLast("7F14", "").let { it.isNotEmpty() && !it.startsWith("78") }
+        // Back to the default session.
+        out += "1001 -> " + clean(command("1001"))
+        return out
+    }
 
     @Throws(IOException::class)
     private fun request(cmd: String, positive: String, service: String): ObdResult {

@@ -298,8 +298,9 @@ class DpfService : Service() {
         if (cmd == CMD_READ_DTC || cmd == CMD_CLEAR_DTC) {
             try {
                 if (cmd == CMD_CLEAR_DTC) {
-                    val ok = elm.clearDtcs()
-                    DpfRepo.log(if (ok) "Erori motor șterse" else "Ștergerea a fost refuzată (răspuns: ${elm.lastRaw})")
+                    elm.clearDtcs().forEach { DpfRepo.log(it) }
+                    extendedSession = false
+                    DpfRepo.log(if (elm.lastClearOk) "Erori motor șterse" else "Ștergerea a fost refuzată")
                     Thread.sleep(1500)
                 }
                 readDtcsInto(elm)
