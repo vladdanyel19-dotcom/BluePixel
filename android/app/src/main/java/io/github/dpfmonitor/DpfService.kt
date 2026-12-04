@@ -140,7 +140,8 @@ class DpfService : Service() {
             setStatus("Conectare la adaptor…")
             val elm = try {
                 val dev = bt!!.getRemoteDevice(addr)
-                bt.cancelDiscovery()
+                // cancelDiscovery() would need BLUETOOTH_SCAN on Android 12+; not needed for a paired device.
+                runCatching { bt.cancelDiscovery() }
                 Elm327.connect(dev).also { e ->
                     e.init().forEach { DpfRepo.log(it) }
                     extendedSession = false

@@ -127,7 +127,10 @@ private fun MainScreen() {
             val running = s.conn != Conn.STOPPED
             Button(
                 onClick = { if (running) DpfService.stop(ctx) else DpfService.start(ctx) },
-                colors = ButtonDefaults.buttonColors(containerColor = if (running) Color(0xFF333A46) else Orange)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (running) Color(0xFF333A46) else Orange,
+                    contentColor = if (running) Color.White else Color(0xFF1A1E27)
+                )
             ) { Text(if (running) "Oprește" else "Pornește") }
         }
 
