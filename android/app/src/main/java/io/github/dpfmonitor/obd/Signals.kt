@@ -10,39 +10,39 @@ object Dids {
     const val DIST_REGEN = "1156"  // distance since last regeneration (scaling to verify)
     const val ASH = "178C"         // oil ash residue (scaling to verify)
     const val OIL_TEMP = "11BE"    // engine oil temperature, (A*256+B - 2731)/10 °C
+    const val DPF_IN = "11B2"      // exhaust temperature before DPF, same scaling (verified CRLB)
+    const val DPF_OUT = "10F9"     // exhaust temperature after DPF
+    const val DIFF_P = "14F5"      // DPF differential pressure (scaling to verify)
 
     /** Candidates listed in the probe so we can confirm them in the car. */
     val probe = listOf(
+        DPF_IN to "Temp. intrare DPF",
+        DPF_OUT to "Temp. ieșire DPF",
         SOOT_CALC to "Funingine calculată",
         SOOT_MEAS to "Funingine măsurată",
         DIST_REGEN to "Km de la ultima regenerare",
         ASH to "Cenușă ulei",
         OIL_TEMP to "Temperatură ulei",
-        "1AD4" to "Stare regenerare (candidat)",
-        "1ABE" to "Funingine măsurată (alt.)",
-        "2609" to "Funingine calculată (alt.)",
-        "1ABA" to "Km regenerare (alt.)",
-        "1AC9" to "Regenerări întrerupte",
-        "11B2" to "Temp. intrare DPF (candidat)",
-        "10F9" to "Temp. ieșire DPF (candidat)",
-        "1044" to "Temp. suprafață DPF (candidat)",
-        "14F5" to "Presiune diferențială DPF",
-        "1157" to "Nr. regenerări (candidat)",
-        "114D" to "Grad încărcare (candidat)",
+        "1044" to "Temp. suprafață DPF",
+        DIFF_P to "Presiune diferențială DPF",
     )
 
     fun soot(b: ByteArray): Double? = if (b.size >= 2) b.u16() / 100.0 else null
 
-    fun distanceKm(b: ByteArray): Long? = when {
-        b.size >= 4 -> ((b.u16(0).toLong() shl 16) or b.u16(2).toLong())
-        b.size >= 2 -> b.u16().toLong()
+    /** The ECU reports metres (CRLB: 00 00 DB D5 = 56 277 m). */
+    fun distanceKm(b: ByteArray): Double? = when {
+        b.size >= 4 -> ((b.u16(0).toLong() shl 16) or b.u16(2).toLong()) / 1000.0
+        b.size >= 2 -> b.u16() / 1000.0
         else -> null
     }
 
     fun ash(b: ByteArray): Double? = if (b.size >= 2) b.u16() / 100.0 else null
 
-    fun oilTemp(b: ByteArray): Double? =
+    /** Temperatures are sent in 0.1 K. */
+    fun kelvin10(b: ByteArray): Double? =
         if (b.size >= 2) (b.u16() - 2731) / 10.0 else null
+
+    fun oilTemp(b: ByteArray): Double? = kelvin10(b)
 }
 
 /** Standard OBD-II mode 01 PIDs. */

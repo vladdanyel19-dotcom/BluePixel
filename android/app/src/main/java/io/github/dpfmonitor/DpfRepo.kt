@@ -13,7 +13,10 @@ data class DpfState(
     val conn: Conn = Conn.STOPPED,
     val sootCalc: Double? = null,
     val sootMeas: Double? = null,
-    val distKm: Long? = null,
+    val distKm: Double? = null,
+    val dpfInC: Double? = null,
+    val dpfOutC: Double? = null,
+    val diffRaw: Int? = null,
     val ashG: Double? = null,
     val regen: Boolean = false,
     val regenStartedAt: Long? = null,
@@ -25,14 +28,17 @@ data class DpfState(
     val rpm: Int? = null,
     val speed: Int? = null,
     val loadPct: Int? = null,
-    val fuelPct: Int? = null,
     val batteryV: Double? = null,
     val updatedAt: Long = 0,
 ) {
     /** Approximate filter load; VW starts a regeneration at roughly 24 g on the 2.0 TDI. */
     val sootPct: Int? get() = sootCalc?.let { ((it / REGEN_THRESHOLD_G) * 100).toInt().coerceIn(0, 150) }
 
-    companion object { const val REGEN_THRESHOLD_G = 24.0 }
+    companion object {
+        const val REGEN_THRESHOLD_G = 24.0
+        /** Normal driving stays well below this; an active regeneration heats the DPF to ~600 °C. */
+        const val REGEN_TEMP_C = 500.0
+    }
 }
 
 /** Shared state between the background service, the phone UI and Android Auto. */

@@ -135,10 +135,10 @@ class Elm327 private constructor(private val socket: BluetoothSocket) {
             val n = data.length / 2
             return ObdResult.Data(ByteArray(n) { data.substring(it * 2, it * 2 + 2).toInt(16).toByte() })
         }
-        val neg = hex.indexOf("7F$service")
-        if (neg >= 0 && hex.length >= neg + 6) {
-            return ObdResult.Negative(hex.substring(neg + 4, neg + 6).toInt(16))
-        }
+        // 0x78 = "response pending": the real answer follows it.
+        val codes = Regex("7F$service([0-9A-F]{2})").findAll(hex).map { it.groupValues[1].toInt(16) }
+            .filter { it != 0x78 }.toList()
+        if (codes.isNotEmpty()) return ObdResult.Negative(codes.last())
         return ObdResult.NoData
     }
 }

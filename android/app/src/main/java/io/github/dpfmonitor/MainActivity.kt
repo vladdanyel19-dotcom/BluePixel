@@ -153,7 +153,8 @@ private fun MainScreen() {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Modifier.weight(1f), R.drawable.ic_turbo, "Turație", s.rpm?.let { "$it rpm" }, Grey)
-            Tile(Modifier.weight(1f), R.drawable.ic_fuel, "Rezervor", s.fuelPct?.let { "$it%" }, Grey)
+            Tile(Modifier.weight(1f), R.drawable.ic_temp, "Temp. DPF", s.dpfInC?.let { "%.0f°C".format(it) },
+                if ((s.dpfInC ?: 0.0) >= DpfState.REGEN_TEMP_C) Red else Orange)
         }
 
         // Settings
@@ -252,9 +253,15 @@ private fun DpfCard(s: DpfState) {
             )
             Spacer(Modifier.height(12.dp))
             Row {
-                Mini(Modifier.weight(1f), "De la regenerare", s.distKm?.let { "$it km" })
+                Mini(Modifier.weight(1f), "De la regenerare", s.distKm?.let { "%.1f km".format(it) })
                 Mini(Modifier.weight(1f), "Măsurată", s.sootMeas?.let { "%.1f g".format(it) })
                 Mini(Modifier.weight(1f), "Cenușă", s.ashG?.let { "%.1f".format(it) })
+            }
+            Spacer(Modifier.height(10.dp))
+            Row {
+                Mini(Modifier.weight(1f), "DPF intrare", s.dpfInC?.let { "%.0f°C".format(it) })
+                Mini(Modifier.weight(1f), "DPF ieșire", s.dpfOutC?.let { "%.0f°C".format(it) })
+                Mini(Modifier.weight(1f), "Presiune dif.", s.diffRaw?.toString())
             }
             if (s.regen) {
                 val min = s.regenStartedAt?.let { (System.currentTimeMillis() - it) / 60_000 } ?: 0

@@ -22,6 +22,7 @@ import io.github.dpfmonitor.obd.Elm327
 import io.github.dpfmonitor.obd.ObdResult
 import io.github.dpfmonitor.obd.Pids
 import io.github.dpfmonitor.obd.toHex
+import io.github.dpfmonitor.obd.u16
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -199,6 +200,7 @@ class DpfService : Service() {
 
         did(elm, Dids.SOOT_CALC)?.let { b -> answered = true; s = s.copy(sootCalc = Dids.soot(b)) }
         did(elm, Dids.OIL_TEMP)?.let { b -> answered = true; s = s.copy(oilC = Dids.oilTemp(b)) }
+        did(elm, Dids.DPF_IN)?.let { b -> s = s.copy(dpfInC = Dids.kelvin10(b)) }
         pid(elm, Pids.COOLANT)?.let { b -> answered = true; s = s.copy(coolantC = b[0].u() - 40) }
         pid(elm, Pids.RPM)?.let { b -> if (b.size >= 2) { answered = true; s = s.copy(rpm = (b[0].u() * 256 + b[1].u()) / 4) } }
         pid(elm, Pids.SPEED)?.let { b -> s = s.copy(speed = b[0].u()) }
@@ -207,10 +209,11 @@ class DpfService : Service() {
             did(elm, Dids.SOOT_MEAS)?.let { b -> s = s.copy(sootMeas = Dids.soot(b)) }
             did(elm, Dids.DIST_REGEN)?.let { b -> s = s.copy(distKm = Dids.distanceKm(b)) }
             did(elm, Dids.ASH)?.let { b -> s = s.copy(ashG = Dids.ash(b)) }
+            did(elm, Dids.DPF_OUT)?.let { b -> s = s.copy(dpfOutC = Dids.kelvin10(b)) }
+            did(elm, Dids.DIFF_P)?.let { b -> if (b.size >= 2) s = s.copy(diffRaw = b.u16()) }
             pid(elm, Pids.INTAKE)?.let { b -> s = s.copy(intakeC = b[0].u() - 40) }
             pid(elm, Pids.AMBIENT)?.let { b -> s = s.copy(ambientC = b[0].u() - 40) }
             pid(elm, Pids.LOAD)?.let { b -> s = s.copy(loadPct = b[0].u() * 100 / 255) }
-            pid(elm, Pids.FUEL)?.let { b -> s = s.copy(fuelPct = b[0].u() * 100 / 255) }
             pid(elm, Pids.BARO)?.let { b -> baroKpa = b[0].u() }
             try { elm.voltage()?.let { v -> s = s.copy(batteryV = v) } } catch (_: Exception) {}
         }
@@ -219,10 +222,12 @@ class DpfService : Service() {
 
         if (!answered) return false
 
-        // Regeneration: soot falling steadily means it is being burnt off.
+        // Regeneration: DPF very hot, or soot falling steadily (it is being burnt off).
         val wasRegen = s.regen
         val now = System.currentTimeMillis()
-        val active = s.sootCalc?.let { regen.update(now, it) } ?: wasRegen
+        val sootFalling = s.sootCalc?.let { regen.update(now, it) } ?: false
+        val hot = (s.dpfInC ?: 0.0) >= DpfState.REGEN_TEMP_C
+        val active = hot || sootFalling
         s = s.copy(
             conn = Conn.CONNECTED,
             regen = active,
@@ -231,7 +236,7 @@ class DpfService : Service() {
         )
         DpfRepo.update { s }
         if (active && !wasRegen) {
-            DpfRepo.log("Regenerare detectată (funingine în scădere)")
+            DpfRepo.log("Regenerare detectată (DPF %.0f°C, funingine %.1f g)".format(s.dpfInC ?: 0.0, s.sootCalc ?: 0.0))
             alert("Regenerare filtru de particule", "Nu opri motorul până se termină.")
         } else if (!active && wasRegen) {
             DpfRepo.log("Regenerare încheiată")
@@ -296,7 +301,7 @@ class DpfService : Service() {
     private fun statusText(s: DpfState): String = buildString {
         if (s.regen) append("REGENERARE · ")
         s.sootCalc?.let { append("Funingine %.1f g".format(it)) }
-        s.distKm?.let { append(" · $it km de la ultima") }
+        s.distKm?.let { append(" · %.0f km de la ultima".format(it)) }
         s.oilC?.let { append(" · Ulei %.0f°C".format(it)) }
     }.ifEmpty { "Conectat" }
 

@@ -84,8 +84,17 @@ class DpfScreen(ctx: CarContext) : Screen(ctx) {
             }
         )
 
-        // 3. Distance since last regeneration
-        items.addItem(item(R.drawable.ic_road, blue, s.distKm?.let { "$it km" }, "De la regenerare"))
+        // 3. DPF temperature
+        items.addItem(
+            item(
+                R.drawable.ic_temp,
+                if ((s.dpfInC ?: 0.0) >= DpfState.REGEN_TEMP_C) red else orange,
+                s.dpfInC?.let { "%.0f°C".format(it) }, "Temp. DPF"
+            )
+        )
+
+        // 4. Distance since last regeneration
+        items.addItem(item(R.drawable.ic_road, blue, s.distKm?.let { "%.0f km".format(it) }, "De la regenerare"))
 
         // 4..8 engine values
         items.addItem(item(R.drawable.ic_oil, tempColor(s.oilC), s.oilC?.let { "%.0f°C".format(it) }, "Ulei motor"))
@@ -99,9 +108,6 @@ class DpfScreen(ctx: CarContext) : Screen(ctx) {
             )
         )
         items.addItem(item(R.drawable.ic_outside, grey, s.ambientC?.let { "$it°C" }, "Exterior"))
-        if (s.fuelPct != null) {
-            items.addItem(item(R.drawable.ic_fuel, grey, "${s.fuelPct}%", "Rezervor"))
-        }
 
         val running = s.conn != Conn.STOPPED
         val strip = ActionStrip.Builder().addAction(
