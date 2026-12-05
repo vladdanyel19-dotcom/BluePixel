@@ -8,7 +8,7 @@ object Dids {
     const val SOOT_CALC = "114F"   // soot mass calculated, (A*256+B)/100 g
     const val SOOT_MEAS = "114E"   // soot mass measured, (A*256+B)/100 g
     const val DIST_REGEN = "1156"  // distance since last regeneration (scaling to verify)
-    const val ASH = "178C"         // oil ash residue (scaling to verify)
+    const val ASH = "178C"         // oil ash residue, (A*256+B)/10 g (T6 / Golf 7 forums)
     const val OIL_TEMP = "11BE"    // engine oil temperature, (A*256+B - 2731)/10 °C
     const val DPF_IN = "11B2"      // exhaust temperature before DPF, same scaling (verified CRLB)
     const val DPF_OUT = "10F9"     // exhaust temperature after DPF
@@ -36,7 +36,7 @@ object Dids {
         else -> null
     }
 
-    fun ash(b: ByteArray): Double? = if (b.size >= 2) b.u16() / 100.0 else null
+    fun ash(b: ByteArray): Double? = if (b.size >= 2) b.u16() / 10.0 else null
 
     /** Temperatures are sent in 0.1 K. */
     fun kelvin10(b: ByteArray): Double? =

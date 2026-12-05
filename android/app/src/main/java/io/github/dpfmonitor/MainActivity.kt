@@ -298,13 +298,13 @@ private fun DpfCard(s: DpfState) {
             Row {
                 Mini(Modifier.weight(1f), "De la regenerare", s.distKm?.let { "%.1f km".format(it) })
                 Mini(Modifier.weight(1f), "Măsurată", s.sootMeas?.let { "%.1f g".format(it) })
-                Mini(Modifier.weight(1f), "Cenușă", s.ashG?.let { "%.1f".format(it) })
+                Mini(Modifier.weight(1f), "Cenușă ulei", s.ashG?.let { "%.1f g".format(it) })
             }
             Spacer(Modifier.height(10.dp))
             Row {
                 Mini(Modifier.weight(1f), "DPF intrare", s.dpfInC?.let { "%.0f°C".format(it) })
                 Mini(Modifier.weight(1f), "DPF ieșire", s.dpfOutC?.let { "%.0f°C".format(it) })
-                Mini(Modifier.weight(1f), "Presiune dif.", s.diffRaw?.toString())
+                Mini(Modifier.weight(1f), "Presiune dif.", s.diffRaw?.let { "%.1f hPa".format(it / 10.0) })
             }
             if (s.regen) {
                 val min = s.regenStartedAt?.let { (System.currentTimeMillis() - it) / 60_000 } ?: 0
