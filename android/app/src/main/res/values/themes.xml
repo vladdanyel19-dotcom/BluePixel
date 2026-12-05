@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Dpf" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0E1015</item>
+        <item name="android:windowBackground">#0B0D10</item>
     </style>
 </resources>
